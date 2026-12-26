@@ -1,0 +1,39 @@
+name: Backup upstream (releases + Docker image)
+
+# Run manually. Copies the ORIGINAL wyx2685/V2bX release v0.4.0 binaries into a
+# release "v0.4.0-upstream" here, and copies ghcr.io/wyx2685/v2bx images into
+# ghcr.io/<owner>/v2bx. Safe to re-run while upstream still exists.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Copy upstream release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir dl && cd dl
+          gh release download v0.4.0 -R wyx2685/V2bX
+          ls -la
+          gh release delete v0.4.0-upstream -R "${{ github.repository }}" -y 2>/dev/null || true
+          gh release create v0.4.0-upstream * -R "${{ github.repository }}" --latest=false \
+            --title "v0.4.0 (original upstream binaries)" \
+            --notes "Byte-identical copy of https://github.com/wyx2685/V2bX/releases/tag/v0.4.0 (backup, 2026-12-26)."
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: imjasonh/setup-crane@v0.4
+      - name: Copy images
+        run: |
+          DST=ghcr.io/$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')/v2bx
+          echo "${{ github.token }}" | crane auth login ghcr.io -u "${{ github.actor }}" --password-stdin
+          for t in v0.4.0 dev_new v0.3.9 latest; do
+            echo "== $t"; crane copy "ghcr.io/wyx2685/v2bx:$t" "$DST:$t" || echo "skip $t"
+          done
