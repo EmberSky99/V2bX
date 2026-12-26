@@ -34,6 +34,7 @@ jobs:
         run: |
           DST=ghcr.io/$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')/v2bx
           echo "${{ github.token }}" | crane auth login ghcr.io -u "${{ github.actor }}" --password-stdin
-          for t in v0.4.0 dev_new v0.3.9 latest; do
+          for t in dev_new v0.3.9 v0.4.0 latest; do
             echo "== $t"; crane copy "ghcr.io/wyx2685/v2bx:$t" "$DST:$t" || echo "skip $t"
           done
+          crane digest "$DST:v0.4.0" || crane copy "ghcr.io/wyx2685/v2bx:v0.4.0" "$DST:v0.4.0"
